@@ -11,7 +11,7 @@ enum L {
         }
     }
 
-    private static func t(_ zh: String, _ en: String) -> String { isChinese ? zh : en }
+    static func t(_ zh: String, _ en: String) -> String { isChinese ? zh : en }
 
     // Menu
     static func translateTo(_ language: TranslateLanguage) -> String {
@@ -35,6 +35,8 @@ enum L {
         t("原文是中文时翻成英文；图片只在本机识别，不会上传。", "Chinese text goes to English. Images are read on this Mac and never uploaded.")
     }
     static var translateTarget: String { t("AI 翻译为", "Translate to") }
+    static var translateStyle: String { t("翻译风格", "Style") }
+    static var translateStyleNote: String { t("只影响「AI 翻译」的语气。阅读和截图翻译始终忠于原文。", "How Translate in text boxes sounds. Reading and screenshot translations always stay faithful to the original.") }
     static var translateTargetNote: String { t("用于输入框里的「AI 翻译」。", "For Translate in text boxes.") }
     static var originalText: String { t("原文", "Original") }
     /// The selection toolbar's button, with the language in its own menu beside it.

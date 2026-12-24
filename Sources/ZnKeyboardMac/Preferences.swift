@@ -234,6 +234,12 @@ enum Preferences {
         set { UserDefaults.standard.set(newValue.code, forKey: targetKey) }
     }
 
+    /// How AI 翻译 sounds; automatic (as the text itself sounds) until changed.
+    static var translateStyle: TranslateStyle {
+        get { TranslateStyle(rawValue: UserDefaults.standard.string(forKey: "translateStyle") ?? "") ?? .auto }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "translateStyle") }
+    }
+
     /// The language translations to read go into, for text selected while reading and for screenshots;
     /// Simplified Chinese until changed. Kept under its 0.2 name.
     static var screenshotTarget: TranslateLanguage {

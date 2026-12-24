@@ -13,6 +13,8 @@ Google (Flash-Lite models), or any OpenAI-compatible API at an address you enter
 - Clicking elsewhere closes a translation to read (reading and screenshot); the pin in its header keeps it open,
   remembered for next time.
 - A panel near the pointer shows the result: **Return** replaces the selection, **Esc** cancels, **⌘C** copies.
+- Five styles for translations to send (automatic, casual, business, polite, concise), chosen on the card or in
+  Settings → Usage, with the same instructions as on iOS.
 - **⇧⌘2** screenshot translate: drag over any part of the screen; its text is recognised on this Mac (Vision)
   and translated faithfully into your reading language (Simplified Chinese by default; Chinese text goes to
   English). The image never leaves the Mac. Needs the Screen Recording permission.

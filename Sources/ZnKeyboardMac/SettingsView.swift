@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var models: [String] = []
     @State private var model = Preferences.model(for: Preferences.provider)
     @State private var target = Preferences.translateTarget.code
+    @State private var translateStyle = Preferences.translateStyle
     @State private var caretToolbar = Preferences.caretToolbar
     @State private var readingToolbar = Preferences.readingToolbar
     @State private var uiLanguage = Preferences.uiLanguage
@@ -58,7 +59,13 @@ struct SettingsView: View {
         }
         .frame(width: 680, height: 460)
         .id(uiLanguage) // Rebuild every label in the new language.
-        .onReceive(NotificationCenter.default.publisher(for: .settingsShown)) { _ in focusForKeyState() }
+        .onReceive(NotificationCenter.default.publisher(for: .settingsShown)) { _ in
+            // These also change on the cards, the toolbar and the menu.
+            target = Preferences.translateTarget.code
+            translateStyle = Preferences.translateStyle
+            screenshotTarget = Preferences.screenshotTarget.code
+            focusForKeyState()
+        }
         .onChange(of: keyCheck) { _, check in
             switch check {
             case .works: releaseFocus()
@@ -182,6 +189,14 @@ struct SettingsView: View {
                         onChange()
                     }
                     Text(L.translateTargetNote).font(.caption).foregroundStyle(.secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker(L.translateStyle, selection: $translateStyle) {
+                        ForEach(TranslateStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                    .onChange(of: translateStyle) { _, style in Preferences.translateStyle = style }
+                    Text(L.translateStyleNote).font(.caption).foregroundStyle(.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {

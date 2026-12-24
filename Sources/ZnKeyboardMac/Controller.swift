@@ -58,8 +58,12 @@ final class Controller {
                     self?.rerun(mode: .read(language, screenshot: false))
                 } else {
                     Preferences.translateTarget = language
-                    self?.rerun(mode: .translate(language))
+                    self?.rerun(mode: .translate(language, Preferences.translateStyle))
                 }
+            },
+            changeStyle: { [weak self] style in
+                Preferences.translateStyle = style
+                self?.rerun(mode: .translate(Preferences.translateTarget, style))
             }
         )
         // Beside the selection when the app says where it is (⌘A leaves the pointer anywhere).

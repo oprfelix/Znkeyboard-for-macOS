@@ -9,7 +9,7 @@ final class ReviewModel: ObservableObject {
         case error(String, offerSettings: Bool)
     }
 
-    @Published var mode = RewriteMode.translate(Languages.language(code: "EN"))
+    @Published var mode = RewriteMode.translate(Languages.language(code: "EN"), .auto)
     @Published var state = State.loading
     /// Screenshot translation shows the recognised text above the translation.
     @Published var original: String?
@@ -28,6 +28,7 @@ final class ReviewModel: ObservableObject {
     var onOpenSettings: () -> Void = {}
     var onRetry: () -> Void = {}
     var onChangeLanguage: (TranslateLanguage) -> Void = { _ in }
+    var onChangeStyle: (TranslateStyle) -> Void = { _ in }
 
     /// Copies [text] from a translation to read: a pinned card stays and says so, any other closes.
     func copy(_ text: String) {
@@ -82,6 +83,7 @@ final class ReviewPanelController {
         var openSettings: () -> Void
         var retry: () -> Void
         var changeLanguage: (TranslateLanguage) -> Void
+        var changeStyle: (TranslateStyle) -> Void = { _ in }
     }
 
     /// [anchor]: the selected text on screen, when the app reports it; otherwise the pointer is used.
@@ -96,6 +98,7 @@ final class ReviewPanelController {
         model.onOpenSettings = actions.openSettings
         model.onRetry = actions.retry
         model.onChangeLanguage = actions.changeLanguage
+        model.onChangeStyle = actions.changeStyle
         model.onClose = { [weak self] in self?.close() }
         closing = nil
         panel.alphaValue = 1
@@ -320,10 +323,11 @@ private struct ReviewView: View {
                 Image(systemName: screenshot ? "text.viewfinder" : "translate").foregroundStyle(Color.accentColor)
                 Text(screenshot ? L.screenshotTranslateTo : L.readShort).font(.headline)
                 languageMenu(language)
-            case .translate(let language):
+            case .translate(let language, let style):
                 Image(systemName: "translate").foregroundStyle(Color.accentColor)
                 Text(L.translateShort).font(.headline)
                 languageMenu(language)
+                styleMenu(style)
             }
             Spacer()
             if case .read = model.mode, !isError {
@@ -379,6 +383,30 @@ private struct ReviewView: View {
         .menuStyle(.borderlessButton)
         .fixedSize()
         .disabled(model.state == .loading)
+    }
+
+    /// How the translation sounds; choosing another translates the same text again. Lighter than the
+    /// language, which matters more.
+    private func styleMenu(_ style: TranslateStyle) -> some View {
+        Menu {
+            ForEach(TranslateStyle.allCases, id: \.self) { option in
+                Button {
+                    model.onChangeStyle(option)
+                } label: {
+                    if option == style {
+                        Label(option.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(option.displayName)
+                    }
+                }
+            }
+        } label: {
+            Text(style.displayName)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .disabled(model.state == .loading)
+        .help(L.translateStyle)
     }
 
     /// The recognised text, smaller and muted, so the translation stays the focus.

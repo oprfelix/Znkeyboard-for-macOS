@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             guard let controller = self?.controller else { return false }
             return controller.isPanelVisible && !controller.isPanelPinned
         }
-        caretToolbar.onTranslate = { [weak self] in self?.controller.run(.translate(Preferences.translateTarget)) }
+        caretToolbar.onTranslate = { [weak self] in self?.controller.run(.translate(Preferences.translateTarget, Preferences.translateStyle)) }
         caretToolbar.onRead = { [weak self] in self?.controller.run(.read(Preferences.screenshotTarget, screenshot: false)) }
         caretToolbar.start()
 
@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if let app, FocusedField.focusIsEditable(in: app) == false {
             controller.run(.read(Preferences.screenshotTarget, screenshot: false))
         } else {
-            controller.run(.translate(Preferences.translateTarget))
+            controller.run(.translate(Preferences.translateTarget, Preferences.translateStyle))
         }
     }
 

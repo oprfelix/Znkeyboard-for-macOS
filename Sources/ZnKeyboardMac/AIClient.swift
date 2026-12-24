@@ -2,8 +2,8 @@ import Foundation
 
 /// Translate a piece of text, to send (in a text box) or to read.
 enum RewriteMode {
-    /// Into the target language, polished to send; replaces the selection.
-    case translate(TranslateLanguage)
+    /// Into the target language, polished to send and sounding as the style says; replaces the selection.
+    case translate(TranslateLanguage, TranslateStyle)
     /// A faithful translation to read, not a rewrite to send: of text selected while reading, or of a screenshot.
     case read(TranslateLanguage, screenshot: Bool)
 }
@@ -212,9 +212,9 @@ enum Prompts {
             return (load("read") ?? readFallback).replacingOccurrences(of: "{language}", with: language.name)
         }
         var parts = [load("rewrite_base") ?? fallback]
-        if case .translate(let language) = mode, let translate = load("translate") {
+        if case .translate(let language, let style) = mode, let translate = load("translate") {
             // Last, so it overrides the language-matching rules above.
-            parts.append(translate.replacingOccurrences(of: "{language}", with: language.name))
+            parts.append(translate.replacingOccurrences(of: "{language}", with: language.name) + style.prompt)
         }
         return parts.joined(separator: "\n\n---\n\n")
     }
