@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         // How text boxes are translated, then what reading and screenshots are translated into.
         let languages = Languages.all.map { ("\($0.code) · \($0.displayName)", $0.code) }
         menu.addItem(choiceItem(L.translateMenu, "globe", languages, current: target.code, #selector(chooseLanguage(_:))))
-        menu.addItem(choiceItem(L.translateStyle, "textformat", TranslateStyle.allCases.map { ($0.displayName, $0.rawValue) },
+        menu.addItem(choiceItem(L.translateStyle, "quote.bubble", TranslateStyle.allCases.map { ($0.displayName, $0.rawValue) },
                                 current: Preferences.translateStyle.rawValue, #selector(chooseStyle(_:))))
         menu.addItem(choiceItem(L.screenshotTarget, "book", languages, current: Preferences.screenshotTarget.code, #selector(chooseReadingLanguage(_:))))
 
