@@ -37,6 +37,10 @@ enum L {
     static var translateTarget: String { t("AI 翻译为", "Translate to") }
     static var translateTargetNote: String { t("用于输入框里的「AI 翻译」。", "For Translate in text boxes.") }
     static var originalText: String { t("原文", "Original") }
+    /// The selection toolbar's button, with the language in its own menu beside it.
+    static var translateButton: String { t("AI 翻译", "Translate") }
+    static var readButton: String { t("翻译", "Translate") }
+    static var copied: String { t("已复制", "Copied") }
     static var copyOriginal: String { t("复制原文", "Copy Original") }
     static var copyTranslation: String { t("复制译文", "Copy Translation") }
     static var noTextFound: String { t("截图里没有识别到文字。", "No text found in the screenshot.") }
@@ -113,6 +117,7 @@ enum L {
     static func requestFailed(_ code: Int, _ body: String) -> String {
         t("AI 请求失败（\(code)）。", "The AI request failed (\(code)).")
     }
+    static var timedOut: String { t("AI 服务没有及时回应，请稍后重试。", "The AI service took too long to answer. Try again in a moment.") }
     static var networkFailed: String { t("无法连接 AI 服务，请检查网络和 API 地址。", "Couldn't reach the AI service. Check your connection and API address.") }
     static var needAccessibility: String {
         t("需要「辅助功能」权限才能读取和替换选中的文字。点「去授权」，在列表里打开 ZnKeyboard 的开关即可。", "ZnKeyboard needs Accessibility access to read and replace selected text. Click Grant Access and turn on ZnKeyboard.")

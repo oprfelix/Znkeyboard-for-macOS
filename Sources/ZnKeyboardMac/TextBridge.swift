@@ -25,14 +25,8 @@ enum TextBridge {
         lastReadLocation = nil
         if let app = NSWorkspace.shared.frontmostApplication { exposeAccessibility(of: app) }
         if let text = accessibilitySelectedText(), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
-        // Some apps (Typora, editors built on web views) only hand the selection over by copying, and
-        // copying a whole document can take a moment; a missed ⌘C gets one more try.
-        for attempt in 1...2 {
-            if let text = await copySelection(wait: 1.0), !text.isEmpty {
-                CaretLog.note("read: copied (try \(attempt))")
-                return text
-            }
-        }
+        // Some apps (Typora, editors built on web views) only hand the selection over by copying.
+        if let text = await copySelection(), !text.isEmpty { return text }
         CaretLog.note("read: nothing found")
         return nil
     }
@@ -139,20 +133,33 @@ enum TextBridge {
         return nil
     }
 
+    /// How long each ⌘C gets. The second one catches a ⌘C the app missed, or one sent right after ⌘A
+    /// before the selection settled; it waits longer, as copying a whole document can take a moment.
+    private static let copyWaits: [TimeInterval] = [0.5, 1.5]
+
     /// Browsers and Electron apps often don't expose the selection; copying it always works.
-    private static func copySelection(wait: TimeInterval) async -> String? {
+    private static func copySelection() async -> String? {
         let pasteboard = NSPasteboard.general
         let saved = PasteboardSnapshot(pasteboard)
         let before = pasteboard.changeCount
-        postShortcut(keyCode: kVK_ANSI_C)
-        let deadline = Date().addingTimeInterval(wait)
-        while pasteboard.changeCount == before, Date() < deadline {
-            try? await Task.sleep(nanoseconds: 25_000_000)
+        var sent = 0
+        for wait in copyWaits where pasteboard.changeCount == before {
+            // The selection may show up in Accessibility by now, which leaves the clipboard alone.
+            if sent > 0, let text = accessibilitySelectedText(), !text.isEmpty { return text }
+            postShortcut(keyCode: kVK_ANSI_C)
+            sent += 1
+            let deadline = Date().addingTimeInterval(wait)
+            while pasteboard.changeCount == before, Date() < deadline {
+                try? await Task.sleep(nanoseconds: 25_000_000)
+            }
         }
         guard pasteboard.changeCount != before else {
-            CaretLog.note("read: ⌘C changed nothing in \(wait)s")
+            CaretLog.note("read: ⌘C changed nothing (\(sent) tries)")
             return nil
         }
+        CaretLog.note("read: copied (try \(sent))")
+        // A slow app may answer both; the later copy must not land after the clipboard is put back.
+        if sent > 1 { try? await Task.sleep(nanoseconds: 150_000_000) }
         // Plain text, or the text of rich content when an app copies only that.
         var text = pasteboard.string(forType: .string)
         if text == nil, let data = pasteboard.data(forType: .rtf) {

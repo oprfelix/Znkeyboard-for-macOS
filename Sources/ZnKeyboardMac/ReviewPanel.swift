@@ -21,24 +21,42 @@ final class ReviewModel: ObservableObject {
     @Published var settingsTitle = L.openSettings
     /// Translation cards stay open on clicks elsewhere while this is on; remembered.
     @Published var pinned = Preferences.pinTranslationCard
+    /// The text just copied from a pinned card, whose button then says 已复制 for a moment.
+    @Published var copied: String?
     var onReplace: (String) -> Void = { _ in }
     var onClose: () -> Void = {}
     var onOpenSettings: () -> Void = {}
     var onRetry: () -> Void = {}
     var onChangeLanguage: (TranslateLanguage) -> Void = { _ in }
+
+    /// Copies [text] from a translation to read: a pinned card stays and says so, any other closes.
+    func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        guard pinned else {
+            onClose()
+            return
+        }
+        copied = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            if self?.copied == text { self?.copied = nil }
+        }
+    }
 }
 
 /// A small panel near the pointer that takes Return / Esc without pulling focus from the app
 /// whose text is being changed. Styled after macOS Writing Tools.
 final class ReviewPanelController {
     private let model = ReviewModel()
+    /// Called when a card goes away, whoever closed it: its request is then no longer wanted.
+    var onClosed: () -> Void = {}
     /// Set while a fade-out runs; a show in the meantime cancels the pending orderOut.
     private var closing: UUID?
     /// Near the bottom of the screen the card opens above its anchor and grows upward.
     private var growsUp = false
     /// Watches clicks in other apps while a translation to read is shown.
     private var outsideClickMonitor: Any?
-    private lazy var panel: NSPanel = {
+    private lazy var panel: KeyablePanel = {
         let panel = KeyablePanel(
             contentRect: NSRect(x: 0, y: 0, width: 440, height: 160),
             styleMask: [.nonactivatingPanel, .borderless],
@@ -55,7 +73,7 @@ final class ReviewPanelController {
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: ReviewView(model: model))
+        panel.contentView = FirstClickHostingView(rootView: ReviewView(model: model))
         return panel
     }()
 
@@ -67,10 +85,12 @@ final class ReviewPanelController {
     }
 
     /// [anchor]: the selected text on screen, when the app reports it; otherwise the pointer is used.
-    func show(mode: RewriteMode, actions: Actions, anchor: NSRect? = nil) {
+    /// [takesKeys] false leaves the keyboard with the app being read, until `takeKeys()`.
+    func show(mode: RewriteMode, actions: Actions, anchor: NSRect? = nil, takesKeys: Bool = true) {
         model.mode = mode
         model.state = .loading
         model.original = nil
+        model.copied = nil
         model.canRetry = false
         model.onReplace = actions.replace
         model.onOpenSettings = actions.openSettings
@@ -81,11 +101,18 @@ final class ReviewPanelController {
         panel.alphaValue = 1
         model.shown = false
         place(anchor: anchor)
-        panel.makeKeyAndOrderFront(nil)
+        panel.takesKeys = takesKeys
+        if takesKeys { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         watchOutsideClicks(mode: mode)
         DispatchQueue.main.async { [model] in
             withAnimation(.spring(duration: 0.28, bounce: 0.18)) { model.shown = true }
         }
+    }
+
+    /// Return, Esc and ⌘C go to the card from here on.
+    func takeKeys() {
+        panel.takesKeys = true
+        panel.makeKey()
     }
 
     /// Back to the spinner for another try, keeping the panel where the user put it.
@@ -113,6 +140,7 @@ final class ReviewPanelController {
     func close(animated: Bool = true) {
         stopWatchingOutsideClicks()
         guard panel.isVisible else { return }
+        if closing == nil { onClosed() }
         guard animated else {
             closing = nil
             panel.orderOut(nil)
@@ -217,8 +245,10 @@ final class ReviewPanelController {
 }
 
 /// Non-activating panels can't become key by default; this one must, to receive Return and Esc.
+/// Not while the selection is still being read, though: the simulated ⌘C would copy from the card.
 private final class KeyablePanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    var takesKeys = true
+    override var canBecomeKey: Bool { takesKeys }
 }
 
 private struct ReviewView: View {
@@ -372,12 +402,12 @@ private struct ReviewView: View {
     private func readActions(_ text: String) -> some View {
         HStack(spacing: 8) {
             if let original = model.original {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(original, forType: .string)
-                    model.onClose()
-                } label: {
-                    Label(L.copyOriginal, systemImage: "text.quote")
+                Button { model.copy(original) } label: {
+                    if model.copied == original {
+                        Label(L.copied, systemImage: "checkmark")
+                    } else {
+                        Label(L.copyOriginal, systemImage: "text.quote")
+                    }
                 }
             }
             Button(action: model.onRetry) {
@@ -385,14 +415,15 @@ private struct ReviewView: View {
             }
             .help(L.regenerate)
             Spacer()
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-                model.onClose()
-            } label: {
+            Button { model.copy(text) } label: {
                 HStack(spacing: 6) {
-                    Text(L.copyTranslation)
-                    Text("↩︎").opacity(0.7)
+                    if model.copied == text {
+                        Image(systemName: "checkmark")
+                        Text(L.copied)
+                    } else {
+                        Text(L.copyTranslation)
+                        Text("↩︎").opacity(0.7)
+                    }
                 }
             }
             .buttonStyle(.borderedProminent)

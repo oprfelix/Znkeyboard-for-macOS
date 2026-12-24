@@ -223,6 +223,12 @@ enum Preferences {
         UserDefaults.standard.set(try? JSONEncoder().encode(shortcut), forKey: "shortcut.\(action.rawValue)")
     }
 
+    /// Servers (address and model) that refused a JSON schema and take plain JSON mode instead.
+    static var plainJSONServers: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "plainJSONServers") ?? [] }
+        set { UserDefaults.standard.set(Array(newValue.suffix(20)), forKey: "plainJSONServers") }
+    }
+
     static var translateTarget: TranslateLanguage {
         get { Languages.language(code: UserDefaults.standard.string(forKey: targetKey) ?? "EN") }
         set { UserDefaults.standard.set(newValue.code, forKey: targetKey) }

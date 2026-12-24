@@ -8,9 +8,22 @@ final class Controller {
     private var generation = 0
     /// The text being worked on, kept so ↻ and the language menu don't read the selection again.
     private var request: (leading: String, core: String, trailing: String, client: AIClient)?
+    /// The request to the AI under way, cancelled once its card closes.
+    private var work: Task<String, Error>?
     var openSettings: () -> Void = {}
     /// The menu bar icon fills in while a request is running.
     var onBusyChange: (Bool) -> Void = { _ in }
+
+    init() {
+        // Whatever was still running for a closed card is dropped: nobody will see it.
+        panel.onClosed = { [weak self] in
+            guard let self else { return }
+            generation += 1
+            work?.cancel()
+            work = nil
+            onBusyChange(false)
+        }
+    }
 
     var isPanelVisible: Bool { panel.isVisible }
 
@@ -19,12 +32,12 @@ final class Controller {
 
     /// Translate the selection in place, or (`.read`) translate text selected while reading.
     func run(_ mode: RewriteMode) {
-        CaretLog.note("shortcut pressed (#\(generation + 1))")
-        generation += 1
-        let current = generation
-        request = nil
         // A panel left open from the last request holds focus and would swallow the ⌘C below.
         panel.close(animated: false)
+        generation += 1
+        let current = generation
+        CaretLog.note("shortcut pressed (#\(current))")
+        request = nil
         // The app whose text is selected; the paste must land there.
         let sourceApp = NSWorkspace.shared.frontmostApplication
         let actions = ReviewPanelController.Actions(
@@ -79,21 +92,19 @@ final class Controller {
             return
         }
 
+        // Up at once, so the shortcut is seen to work, but without the keyboard until the selection is
+        // read: ⌘C would copy from the card instead.
+        panel.show(mode: mode, actions: actions, anchor: anchor, takesKeys: false)
         Task {
-            // The shortcut's modifiers may still be held; let them go before simulating ⌘C. The panel only
-            // appears after the selection is read: once it takes focus, ⌘C would copy from it instead.
+            // The shortcut's modifiers may still be held; let them go before simulating ⌘C.
             CaretLog.note("shortcut #\(current): reading the selection")
             try? await Task.sleep(nanoseconds: 80_000_000)
             await TextBridge.waitForModifiersReleased()
-            var selection = await TextBridge.selectedText()
-            // Right after ⌘A some apps haven't settled their selection yet: look once more.
-            if selection?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true, current == generation {
-                try? await Task.sleep(nanoseconds: 250_000_000)
-                selection = await TextBridge.selectedText()
-            }
+            guard current == generation else { return }
+            let selection = await TextBridge.selectedText()
             CaretLog.note("shortcut #\(current): \(selection.map { "\($0.count) characters" } ?? "nothing")")
             guard current == generation else { return }
-            showPanel()
+            panel.takeKeys()
             guard let selection, !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 panel.showError(L.noSelection)
                 return
@@ -115,10 +126,10 @@ final class Controller {
     /// English instead.
     func runScreenshot() {
         guard !capturing else { return }
+        panel.close(animated: false)
         generation += 1
         let current = generation
         request = nil
-        panel.close(animated: false)
         let actions = ReviewPanelController.Actions(
             replace: { [weak self] _ in self?.panel.close() },
             openSettings: { [weak self] in
@@ -209,7 +220,9 @@ final class Controller {
         onBusyChange(true)
         defer { if current == generation { onBusyChange(false) } }
         do {
-            let result = try await request.client.rewrite(request.core, mode: mode)
+            let work = Task { try await request.client.rewrite(request.core, mode: mode) }
+            self.work = work
+            let result = try await work.value
             UsageStats.recordUse()
             guard current == generation, panel.isVisible else { return }
             if case .read = mode {
@@ -222,7 +235,8 @@ final class Controller {
         } catch {
             guard current == generation, panel.isVisible else { return }
             let message = (error as? RewriteError)?.errorDescription
-                ?? ((error as? URLError) != nil ? L.networkFailed : error.localizedDescription)
+                ?? (error as? URLError).map { $0.code == .timedOut ? L.timedOut : L.networkFailed }
+                ?? error.localizedDescription
             // Key, model or endpoint problems are fixed in Settings; anything else may pass on a retry.
             let fixableInSettings: Bool = switch error as? RewriteError {
             case .missingKey, .missingModel, .badEndpoint, .http(400, _), .http(401, _), .http(403, _), .http(404, _), .http(422, _): true

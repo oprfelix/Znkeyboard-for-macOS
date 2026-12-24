@@ -74,11 +74,19 @@ struct AIClient {
         guard !apiKey.isEmpty else { throw RewriteError.missingKey }
         guard !model.isEmpty else { throw RewriteError.missingModel }
         guard text.count <= Self.maxSourceCharacters else { throw RewriteError.tooLong }
+        // Some servers (DeepSeek, older OpenAI-compatible ones) only take plain JSON mode. One that has
+        // said so isn't asked again, which would cost a wasted request on every translation.
+        let server = "\(baseURL.absoluteString) \(model)"
+        guard !Preferences.plainJSONServers.contains(server) else {
+            return try await withRetries { try await request(text, mode: mode, strictSchema: false) }
+        }
         do {
             return try await withRetries { try await request(text, mode: mode, strictSchema: true) }
         } catch RewriteError.http(let code, let body) where [400, 404, 422].contains(code) && Self.mentionsSchema(body) {
-            // Some servers (DeepSeek, older OpenAI-compatible ones) only take plain JSON mode.
-            return try await withRetries { try await request(text, mode: mode, strictSchema: false) }
+            let result = try await withRetries { try await request(text, mode: mode, strictSchema: false) }
+            // Only once plain mode has worked, so an unrelated refusal isn't remembered.
+            Preferences.plainJSONServers.append(server)
+            return result
         }
     }
 
@@ -131,8 +139,9 @@ struct AIClient {
 
         var request = URLRequest(url: baseURL.appendingPathComponent("chat/completions"))
         request.httpMethod = "POST"
-        // Long translations take a while to come back in one piece.
-        request.timeoutInterval = 120
+        // The answer comes in one piece, so a long text gets longer; a short one shouldn't keep the
+        // user waiting on a dead connection. Same as on iOS.
+        request.timeoutInterval = min(90, 30 + Double(text.count) / 20)
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)

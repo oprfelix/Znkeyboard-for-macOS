@@ -2,11 +2,11 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Shows AI 翻译为 [EN ▾] next to text the user selects in an editable field. Keyboard
+/// Shows [AI 翻译] EN ▾ next to text the user selects in an editable field. Keyboard
 /// selections (⌘A, ⇧-arrows) are found through Accessibility and the toolbar sits under them;
 /// mouse selections (drag, double or triple click) put it at the pointer, since browsers often
 /// don't report where a mouse selection is. Text selected with the mouse while reading (a web page,
-/// a document) gets 翻译为 [ZH ▾] alone, into the reading language screenshots use. Nothing is read or sent until a
+/// a document) gets [翻译] ZH ▾ alone, into the reading language screenshots use. Nothing is read or sent until a
 /// button is clicked.
 @MainActor
 final class CaretToolbar {
@@ -302,32 +302,30 @@ private struct CaretToolbarView: View {
     @ObservedObject var model: CaretToolbarModel
 
     var body: some View {
+        // Translating is what the toolbar is for, so it alone is filled; the language beside it is a
+        // quiet menu.
         HStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Button(action: model.onTranslate) {
-                    Label(model.reading ? L.readShort : L.translateShort, systemImage: "translate")
-                        .padding(.leading, 10)
-                        .padding(.trailing, 2)
-                        .frame(height: 26)
-                }
-                .help(model.reading ? "\(L.readShort) \(model.language)  \(model.translateHint)" : "\(L.translateShort) \(model.language)  \(model.translateHint)")
-                Button(action: model.onChooseLanguage) {
-                    HStack(spacing: 2) {
-                        Text(model.language)
-                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-                    }
-                    .font(.system(size: 11, weight: .semibold))
+            Button(action: model.onTranslate) {
+                Label(model.reading ? L.readButton : L.translateButton, systemImage: "translate")
+                    .fontWeight(.semibold)
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .frame(height: 20)
-                    .background(Color.accentColor, in: Capsule())
-                }
-                .buttonStyle(PressableStyle(hover: false))
-                .help(model.reading ? L.screenshotTarget : L.translateMenu)
-                .padding(.trailing, 4)
+                    .padding(.horizontal, 11)
+                    .frame(height: 26)
             }
+            .buttonStyle(PressableStyle(filled: true))
+            .help("\(model.reading ? L.readShort : L.translateShort) \(model.language)  \(model.translateHint)")
+            Button(action: model.onChooseLanguage) {
+                HStack(spacing: 3) {
+                    Text(model.language)
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .frame(height: 26)
+            }
+            .buttonStyle(PressableStyle(filled: false))
+            .help(model.reading ? L.screenshotTarget : L.translateMenu)
         }
-        .buttonStyle(PressableStyle(hover: true))
         .labelStyle(.titleAndIcon)
         .font(.system(size: 12, weight: .medium))
         .padding(.horizontal, 3)
@@ -337,28 +335,30 @@ private struct CaretToolbarView: View {
     }
 }
 
-/// A plain button with the system's hover and pressed highlight.
+/// A capsule button: filled with the accent colour, or plain with the system's hover highlight.
 private struct PressableStyle: ButtonStyle {
-    let hover: Bool
+    let filled: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        PressableBody(configuration: configuration, hover: hover)
+        PressableBody(configuration: configuration, filled: filled)
     }
 
     private struct PressableBody: View {
         let configuration: ButtonStyleConfiguration
-        let hover: Bool
+        let filled: Bool
         @State private var hovering = false
 
         var body: some View {
             configuration.label
                 .contentShape(Capsule())
                 .background {
-                    if hover {
+                    if filled {
+                        Capsule().fill(Color.accentColor)
+                            .overlay(Capsule().fill(.black.opacity(configuration.isPressed ? 0.18 : hovering ? 0.08 : 0)))
+                    } else {
                         Capsule().fill(.primary.opacity(configuration.isPressed ? 0.14 : hovering ? 0.08 : 0))
                     }
                 }
-                .opacity(!hover && configuration.isPressed ? 0.8 : 1)
                 .onHover { hovering = $0 }
                 .animation(.easeOut(duration: 0.12), value: hovering)
         }
@@ -379,7 +379,7 @@ private struct PillBackground: ViewModifier {
 }
 
 /// The app never activates, so the first click must work without first focusing the panel.
-private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 

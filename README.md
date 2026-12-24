@@ -6,9 +6,9 @@ Google (Flash-Lite models), or any OpenAI-compatible API at an address you enter
 
 - **⇧⌘E** AI 翻译: text selected in a text box is translated in place into the target language; text selected
   on a web page or in a document gets a translation to read (changeable in Settings, as is ⇧⌘2)
-- Select text in a text box (e.g. ⌘A) and AI 翻译为 [EN ▾] appears beside it, where the app reports the selection.
+- Select text in a text box (e.g. ⌘A) and [AI 翻译] EN ▾ appears beside it, where the app reports the selection.
 - Reading translation (on by default, Settings → Usage): select text on a web page or in a document with the
-  mouse and 翻译为 [ZH ▾] appears; it translates faithfully into the reading language screenshots use, and
+  mouse and [翻译] ZH ▾ appears; it translates faithfully into the reading language screenshots use, and
   the card shows the original above the translation, each to copy.
 - Clicking elsewhere closes a translation to read (reading and screenshot); the pin in its header keeps it open,
   remembered for next time.
