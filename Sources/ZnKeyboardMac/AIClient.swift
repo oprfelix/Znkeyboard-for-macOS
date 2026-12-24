@@ -156,8 +156,7 @@ struct AIClient {
               let choice = (json["choices"] as? [[String: Any]])?.first else { throw RewriteError.badResponse }
         // A cut-off answer is half a JSON object; say why instead of reporting a parse error.
         if choice["finish_reason"] as? String == "length" { throw RewriteError.tooLong }
-        guard let content = (choice["message"] as? [String: Any])?["content"] as? String,
-              let payload = try? JSONSerialization.jsonObject(with: Data(Self.stripFences(content).utf8)) as? [String: Any],
+        guard let payload = Self.payload((choice["message"] as? [String: Any])?["content"]),
               let result = (payload["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !result.isEmpty else { throw RewriteError.badResponse }
         // Text already in the reading language comes back as is, which is fine for reading.
@@ -192,6 +191,22 @@ struct AIClient {
         let cjk = text.unicodeScalars.filter { $0.value >= 0x2E80 }.count
         let estimate = cjk + (text.unicodeScalars.count - cjk) / 3
         return min(max(estimate * 3 / 2 + 200, 2_000), 8_000)
+    }
+
+    /// The answer's JSON object. Servers send it as text, as a list of parts, or already decoded.
+    static func payload(_ content: Any?) -> [String: Any]? {
+        if let object = content as? [String: Any] { return object }
+        let text = content as? String ?? (content as? [Any])?.map { part in
+            part as? String ?? (part as? [String: Any])?["text"] as? String ?? ""
+        }.joined()
+        guard let text else { return nil }
+        return try? JSONSerialization.jsonObject(with: Data(stripFences(stripThinking(text)).utf8)) as? [String: Any]
+    }
+
+    /// Reasoning models on some servers put their thinking before the answer. Only there: the same
+    /// tags inside the answer belong to the user's text.
+    private static func stripThinking(_ content: String) -> String {
+        content.replacingOccurrences(of: #"(?is)^\s*(<(think|reasoning)>.*?</\2>\s*)+"#, with: "", options: .regularExpression)
     }
 
     /// Some models wrap JSON in ``` fences despite the schema.

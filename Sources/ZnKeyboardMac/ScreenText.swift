@@ -34,7 +34,7 @@ enum ScreenText {
         return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
-    /// The text in [image], top to bottom, one recognised line per line.
+    /// The text in [image], top to bottom and column by column, one recognised line per line.
     static func recognize(_ image: CGImage) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             let request = VNRecognizeTextRequest { request, error in
@@ -42,14 +42,10 @@ enum ScreenText {
                     continuation.resume(throwing: error)
                     return
                 }
-                let lines = (request.results as? [VNRecognizedTextObservation] ?? [])
-                    // Vision's origin is bottom-left: higher lines first, then left to right.
-                    .sorted { a, b in
-                        abs(a.boundingBox.midY - b.boundingBox.midY) > min(a.boundingBox.height, b.boundingBox.height) / 2
-                            ? a.boundingBox.midY > b.boundingBox.midY
-                            : a.boundingBox.minX < b.boundingBox.minX
-                    }
-                    .compactMap { $0.topCandidates(1).first?.string }
+                let found = request.results as? [VNRecognizedTextObservation] ?? []
+                // Vision measures in fractions of the image, from the bottom left.
+                let boxes = found.map { VNImageRectForNormalizedRect($0.boundingBox, image.width, image.height) }
+                let lines = ReadingOrder.order(boxes).compactMap { found[$0].topCandidates(1).first?.string }
                 continuation.resume(returning: lines.joined(separator: "\n"))
             }
             request.recognitionLevel = .accurate

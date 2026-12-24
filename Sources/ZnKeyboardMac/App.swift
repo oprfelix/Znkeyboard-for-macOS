@@ -113,26 +113,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         Self.showShortcut(Preferences.shortcut(for: .translate), on: translate)
         menu.addItem(translate)
 
-        // Two lists: what text boxes are translated into, and what reading and screenshots are.
-        let languages = NSMenu()
-        let reading = Preferences.screenshotTarget
-        for (title, current, action) in [
-            (L.translateMenu, target, #selector(chooseLanguage(_:))),
-            (L.screenshotTarget, reading, #selector(chooseReadingLanguage(_:))),
-        ] {
-            if !languages.items.isEmpty { languages.addItem(.separator()) }
-            languages.addItem(NSMenuItem.sectionHeader(title: title))
-            for language in Languages.all {
-                let item = NSMenuItem(title: "\(language.code) · \(language.displayName)", action: action, keyEquivalent: "")
-                item.representedObject = language.code
-                item.state = language == current ? .on : .off
-                languages.addItem(item)
-            }
-        }
-        let languagesItem = NSMenuItem(title: L.translateMenu, action: nil, keyEquivalent: "")
-        languagesItem.image = Self.symbol("globe")
-        languagesItem.submenu = languages
-        menu.addItem(languagesItem)
+        // How text boxes are translated, then what reading and screenshots are translated into.
+        let languages = Languages.all.map { ("\($0.code) · \($0.displayName)", $0.code) }
+        menu.addItem(choiceItem(L.translateMenu, "globe", languages, current: target.code, #selector(chooseLanguage(_:))))
+        menu.addItem(choiceItem(L.translateStyle, "textformat", TranslateStyle.allCases.map { ($0.displayName, $0.rawValue) },
+                                current: Preferences.translateStyle.rawValue, #selector(chooseStyle(_:))))
+        menu.addItem(choiceItem(L.screenshotTarget, "book", languages, current: Preferences.screenshotTarget.code, #selector(chooseReadingLanguage(_:))))
 
         menu.addItem(.separator())
         let settings = NSMenuItem(title: L.settings, action: #selector(openSettings), keyEquivalent: ",")
@@ -154,7 +140,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         quit.image = Self.symbol("power")
         menu.addItem(quit)
         for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) && item.action != nil { item.target = self }
-        for item in languages.items { item.target = self }
+    }
+
+    /// A submenu to pick one of [choices] (title and value), the current one ticked.
+    private func choiceItem(_ title: String, _ symbol: String, _ choices: [(String, String)], current: String, _ action: Selector) -> NSMenuItem {
+        let submenu = NSMenu()
+        for (name, value) in choices {
+            let item = NSMenuItem(title: name, action: action, keyEquivalent: "")
+            item.representedObject = value
+            item.state = value == current ? .on : .off
+            item.target = self
+            submenu.addItem(item)
+        }
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.image = Self.symbol(symbol)
+        item.submenu = submenu
+        return item
     }
 
     /// Shows a global shortcut beside its menu item; keys without a single character show none.
@@ -179,6 +180,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func chooseLanguage(_ sender: NSMenuItem) {
         guard let code = sender.representedObject as? String else { return }
         Preferences.translateTarget = Languages.language(code: code)
+    }
+
+    @objc private func chooseStyle(_ sender: NSMenuItem) {
+        guard let style = (sender.representedObject as? String).flatMap(TranslateStyle.init(rawValue:)) else { return }
+        Preferences.translateStyle = style
     }
 
     @objc private func chooseReadingLanguage(_ sender: NSMenuItem) {
@@ -228,7 +234,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: SettingsView(
                 // The window title is the open page's name, set by SettingsView.
-                onChange: {},
+                // The menu bar shown with settings follows the interface language at once.
+                onChange: { [weak self] in self?.installEditMenu() },
                 applyShortcut: { [weak self] action, shortcut in self?.applyShortcut(action, shortcut) ?? .taken }
             ))
             hosting.sizingOptions = .preferredContentSize
@@ -278,15 +285,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         appItem.submenu = appMenu
         main.addItem(appItem)
         let editItem = NSMenuItem()
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        let edit = NSMenu(title: L.t("编辑", "Edit"))
+        edit.addItem(withTitle: L.t("撤销", "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: L.t("重做", "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        edit.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        edit.addItem(withTitle: L.t("剪切", "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L.t("拷贝", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L.t("粘贴", "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L.t("全选", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: L.t("关闭窗口", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         editItem.submenu = edit
         main.addItem(editItem)
         NSApp.mainMenu = main
