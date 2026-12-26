@@ -2,7 +2,7 @@
 
 Menu bar companion to ZnKeyboard for Android and iPhone: translate selected text in any app, using
 the same prompts and 14 target languages. Providers: DeepSeek (address built in, `deepseek-flash`),
-Google (Flash-Lite models), or any OpenAI-compatible API at an address you enter, each with its own key.
+Google (Flash-Lite or Helium), or any OpenAI-compatible API at an address you enter, each with its own key.
 
 - **⇧⌘E** AI 翻译: text selected in a text box is translated in place into the target language; text selected
   on a web page or in a document gets a translation to read (changeable in Settings, as is ⇧⌘2)

@@ -422,7 +422,7 @@ struct SettingsView: View {
             keyCheck = .works
             if provider == .openAICompatible, !loaded.isEmpty { models = loaded }
         } catch RewriteError.http(let code, let body) {
-            if body.lowercased().contains("location is not supported") {
+            if RewriteError.isRegionRefusal(body) {
                 keyCheck = .unverified(L.regionUnsupported)
             } else {
                 keyCheck = [400, 401, 403].contains(code) ? .rejected : .unverified("HTTP \(code)")

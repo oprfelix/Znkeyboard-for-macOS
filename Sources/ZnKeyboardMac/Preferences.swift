@@ -16,12 +16,12 @@ enum Provider: String, CaseIterable, Identifiable {
         case .openAICompatible: L.openAICompatible
         }
     }
-    /// The models offered, as on iOS and Android: one fast, low-cost model for DeepSeek and the
-    /// Flash-Lite ones for Google, first the default. Empty for a custom server: its own list.
+    /// The models offered, as on iOS and Android: one fast, low-cost model for DeepSeek,
+    /// and for Google that and a stronger, dearer one; first the default. Empty for a custom server: its own list.
     var models: [String] {
         switch self {
         case .deepseek: [Preferences.defaultDeepSeekModel]
-        case .gemini: [Preferences.defaultModel, "gemini-3.1-flash-lite"]
+        case .gemini: [Preferences.defaultModel, Preferences.heliumModel]
         case .openAICompatible: []
         }
     }
@@ -37,6 +37,7 @@ enum Provider: String, CaseIterable, Identifiable {
 /// Settings that persist across launches. API keys live in the Keychain, the rest in UserDefaults.
 enum Preferences {
     static let defaultModel = "gemini-3.5-flash-lite"
+    static let heliumModel = "gemini-helium"
     // Where the OpenAI-compatible provider's address starts before the user types their own.
     static let defaultOpenAIBaseURL = "https://api.openai.com/v1"
     static let deepSeekBaseURL = "https://api.deepseek.com"

@@ -116,6 +116,12 @@ enum L {
         t("AI 服务商暂时繁忙（\(code)），自动重试后仍未成功。请稍后再试，或在设置里换用其他服务商。",
           "The AI provider is busy right now (\(code)) and still didn't answer after a few tries. Try again shortly, or switch providers in Settings.")
     }
+    static var rateLimited: String {
+        t("请求太频繁，或免费额度已用完（429）。请稍后再试，或检查账户额度。", "Too many requests, or the free quota is used up (429). Try again later, or check your account.")
+    }
+    static var outOfCredit: String {
+        t("AI 账户余额不足（402），请充值后再试。", "Your AI account is out of credit (402). Top it up and try again.")
+    }
     static func requestFailed(_ code: Int, _ body: String) -> String {
         t("AI 请求失败（\(code)）。", "The AI request failed (\(code)).")
     }
@@ -157,8 +163,8 @@ enum L {
     static var model: String { t("模型", "Model") }
     static var recommended: String { t("推荐", "recommended") }
     static var modelNote: String {
-        t("只提供速度快、费用低的 Flash-Lite 模型。翻译时，选中的文字会发给 Google Gemini。",
-          "Only the fast, low-cost Flash-Lite models. When you translate, the selected text is sent to Google Gemini.")
+        t("Flash-Lite 速度快、费用低，适合日常翻译；Helium 更强，费用也更高。翻译时，选中的文字会发给 Google Gemini。",
+          "Flash-Lite is fast and low-cost, enough for everyday translation; Helium is stronger and costs more. When you translate, the selected text is sent to Google Gemini.")
     }
 
     static var usageSection: String { t("使用", "Usage") }

@@ -24,8 +24,11 @@ enum RewriteError: LocalizedError {
         case .badEndpoint: L.badEndpoint
         case .tooLong: L.tooLong
         case .noChange: L.noChange
+        case .http(429, _): L.rateLimited
         case .http(let code, _) where Self.isBusy(code): L.providerBusy(code)
-        case .http(let code, _) where code == 401 || code == 403: L.keyRejected
+        case .http(_, let body) where Self.isRegionRefusal(body): L.regionUnsupported
+        case .http(let code, let body) where Self.isKeyRefusal(code, body): L.keyRejected
+        case .http(402, _): L.outOfCredit
         case .http(let code, let body) where [400, 404, 422].contains(code): L.badRequest(code, Self.reason(body))
         case .http(let code, let body): L.requestFailed(code, body)
         case .badResponse: L.badResponse
@@ -35,9 +38,19 @@ enum RewriteError: LocalizedError {
     /// Too many requests, or the server failing or overloaded (DeepSeek's 503 "Service is too busy"): worth trying again.
     static func isBusy(_ code: Int) -> Bool { code == 429 || code >= 500 }
 
+    /// Google answers a wrong key with 400, not 401.
+    static func isKeyRefusal(_ code: Int, _ body: String) -> Bool {
+        code == 401 || code == 403 || code == 400 && (body.lowercased().contains("api key") || body.contains("API_KEY_INVALID"))
+    }
+
+    /// Google's "User location is not supported for the API use."
+    static func isRegionRefusal(_ body: String) -> Bool { body.lowercased().contains("location is not supported") }
+
     /// The server's own words from an OpenAI-style error body (`{"error": {"message": …}}`), shortened.
+    /// Google wraps the same object in a list.
     static func reason(_ body: String) -> String {
-        guard let json = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any] else { return "" }
+        let root = try? JSONSerialization.jsonObject(with: Data(body.utf8))
+        guard let json = root as? [String: Any] ?? (root as? [[String: Any]])?.first else { return "" }
         let error = json["error"]
         let message = (error as? [String: Any])?["message"] as? String ?? error as? String ?? json["message"] as? String ?? ""
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -126,7 +139,7 @@ struct AIClient {
                 ],
             ],
         ] : ["type": "json_object"]
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "messages": [
                 ["role": "system", "content": Prompts.system(for: mode)],
@@ -136,6 +149,8 @@ struct AIClient {
             "max_tokens": Self.maxTokens(for: text),
             "response_format": format,
         ]
+        // Helium thinks hard unless told otherwise: slower, dearer, and it can use up max_tokens.
+        if model == Preferences.heliumModel { body["reasoning_effort"] = "minimal" }
 
         var request = URLRequest(url: baseURL.appendingPathComponent("chat/completions"))
         request.httpMethod = "POST"
@@ -149,7 +164,7 @@ struct AIClient {
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            throw RewriteError.http(status, String(decoding: data.prefix(300), as: UTF8.self))
+            throw RewriteError.http(status, String(decoding: data.prefix(4000), as: UTF8.self))
         }
 
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -178,7 +193,7 @@ struct AIClient {
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            throw RewriteError.http(status, String(decoding: data.prefix(300), as: UTF8.self))
+            throw RewriteError.http(status, String(decoding: data.prefix(4000), as: UTF8.self))
         }
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let ids = (json?["data"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
